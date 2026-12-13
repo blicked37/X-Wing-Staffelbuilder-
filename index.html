@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1426">
+<meta name="color-scheme" content="light dark">
+<title>X-Wing Staffelbuilder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f8,#0b1020);--card:light-dark(#fff,#151c33);--card2:light-dark(#e9edf5,#1d2744);--tx:light-dark(#141a2b,#e8ecf7);--mu:light-dark(#5b6580,#98a3c2);--ac:light-dark(#c2410c,#ff8a3d);--ac2:light-dark(#1d4ed8,#6ea8ff);--ok:light-dark(#15803d,#4ade80);--bad:light-dark(#b91c1c,#f87171);--warn:light-dark(#a16207,#facc15);--bd:light-dark(#d5dbe7,#2a3558)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;background:none;color:var(--mu);padding:10px 4px 12px;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs button b{font-size:22px;line-height:1}
+nav.tabs button.on{color:var(--ac)}
+button,select,input{font:inherit;color:inherit}
+.btn{border:1px solid var(--bd);background:var(--card2);border-radius:12px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
+.btn.icon{min-width:44px;padding:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;margin:0 0 12px}
+.mu{color:var(--mu)}.small{font-size:13px}
+h2{font-size:17px;margin:4px 0 10px}
+h3{font-size:15px;margin:12px 0 6px}
+input[type=text],input[type=number],input[type=search],select{background:var(--card2);border:1px solid var(--bd);border-radius:10px;padding:9px 10px;min-height:44px;width:100%}
+.seg{display:flex;border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--card2);padding:9px 6px;min-height:42px;font-size:14px}
+.seg button.on{background:var(--ac2);color:#fff;font-weight:600}
+.pts{font-weight:700;font-size:15px;padding:6px 10px;border-radius:10px;background:var(--card2);white-space:nowrap}
+.pts.over{background:var(--bad);color:#fff}
+.bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin:8px 0 0}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar.over i{background:var(--bad)}
+.ship{background:var(--card);border:1px solid var(--bd);border-radius:16px;margin:0 0 12px;overflow:hidden}
+.ship .top{display:flex;gap:10px;padding:10px;align-items:flex-start}
+.thumb{width:64px;height:90px;border-radius:8px;object-fit:cover;object-position:top;background:var(--card2);flex:none}
+.ship .nm{font-weight:700}
+.ini{display:inline-block;min-width:22px;text-align:center;border-radius:6px;background:var(--ac);color:#fff;font-weight:700;font-size:13px;padding:1px 5px;margin-right:4px}
+.cost{font-weight:700;white-space:nowrap}
+.slots{display:flex;flex-wrap:wrap;gap:6px;padding:0 10px 10px}
+.slot{border:1px dashed var(--bd);border-radius:10px;padding:6px 9px;min-height:38px;font-size:13px;background:none;text-align:left;max-width:100%}
+.slot.full{border-style:solid;background:var(--card2)}
+.slot.lock{opacity:.7}
+.slot small{display:block;color:var(--mu);font-size:11px}
+.list{display:flex;flex-direction:column;gap:6px}
+.item{display:flex;gap:10px;align-items:center;background:var(--card2);border:1px solid var(--bd);border-radius:12px;padding:8px;text-align:left;width:100%;cursor:pointer;min-height:52px}
+.item .thumb{width:46px;height:64px}
+.item.na{opacity:.45}
+.badge{display:inline-block;font-size:11px;border-radius:6px;padding:1px 6px;background:var(--card);border:1px solid var(--bd);margin:2px 2px 0 0}
+.badge.bad{border-color:var(--bad);color:var(--bad)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.warn{border-left:4px solid var(--warn);background:var(--card);padding:8px 10px;border-radius:8px;margin:0 0 6px;font-size:14px}
+.warn.bad{border-color:var(--bad)}
+.kw{color:var(--ac2);text-decoration:underline dotted;cursor:pointer}
+.tok{display:inline-block;border-radius:6px;padding:0 5px;background:var(--card2);border:1px solid var(--bd);color:var(--ac2);font-size:.9em;cursor:pointer}
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+#sheet .box{background:var(--bg);width:100%;max-width:760px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+#sheet .hd{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--bd)}
+#sheet .hd h2{margin:0;flex:1;font-size:16px}
+#sheet .bd{overflow:auto;padding:12px;-webkit-overflow-scrolling:touch}
+#tip{position:fixed;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:30;max-width:520px;margin:0 auto;background:var(--card);border:2px solid var(--ac2);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#tip b{display:block;margin-bottom:4px}
+.bigcard{width:100%;max-width:420px;display:block;margin:0 auto 10px;border-radius:12px}
+.abil{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;margin:0 0 8px}
+.stats{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0}
+.st{border-radius:8px;padding:2px 8px;font-weight:700;font-size:14px;color:#fff}
+.st.a{background:#dc2626}.st.g{background:#16a34a}.st.h{background:#ca8a04}.st.s{background:#2563eb}.st.f{background:#7c3aed}.st.c{background:#b45309}
+.set{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.set .nm{flex:1;font-size:14px}
+.cnt{display:flex;align-items:center;gap:4px}
+.cnt button{width:40px;height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--card2);font-size:20px}
+.cnt span{min-width:24px;text-align:center;font-weight:700}
+details.grp{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:4px 12px;margin:0 0 10px}
+details.grp summary{padding:10px 0;font-weight:700;cursor:pointer}
+.mat{width:100%;max-width:520px;display:block;margin:0 auto;border-radius:10px}
+table.obs{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+table.obs td,table.obs th{border-bottom:1px solid var(--bd);padding:6px 4px;text-align:left}
+label.chk{display:flex;align-items:flex-start;gap:10px;min-height:40px;padding:4px 0}
+label.chk input{width:22px;height:22px;flex:none;margin:2px 0 0}
+.empty{text-align:center;padding:30px 10px;color:var(--mu)}
+footer{text-align:center;color:var(--mu);font-size:12px;margin:20px 0 0}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1 id="title">X-Wing Staffelbuilder</h1><span id="hpts" class="pts" hidden></span></header>
+<main>
+  <section id="v-squad"></section>
+  <section id="v-coll" hidden></section>
+  <section id="v-gen" hidden></section>
+  <footer>X-Wing Staffelbuilder · <span id="ver"></span><br>Kartendaten: xwing-data2-legacy (XWA-Punkte) · Kartenbilder werden online geladen.<br>Inoffizielle Fan-App. Star Wars & X-Wing © Lucasfilm / Atomic Mass Games.</footer>
+</main>
+<nav class="tabs">
+  <button data-tab="squad" class="on"><b>✦</b>Staffeln</button>
+  <button data-tab="coll"><b>▦</b>Sammlung</button>
+  <button data-tab="gen"><b>◎</b>Generator</button>
+</nav>
+<div id="sheet" hidden><div class="box"><div class="hd"><h2 id="sh-t"></h2><button class="btn icon sm" id="sh-x" aria-label="Schließen">✕</button></div><div class="bd" id="sh-b"></div></div></div>
+<div id="tip" hidden></div>
+<script src="glossar.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
