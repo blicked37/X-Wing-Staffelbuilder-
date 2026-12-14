@@ -1,6 +1,6 @@
-const CACHE = 'xw-v1';
+const CACHE = 'xw-v2';
 const IMG = 'xw-img-v1';
-const SHELL = ['./', 'index.html', 'app.js?v=1', 'glossar.js?v=1', 'data/cards.json?v=1', 'data/sets.json?v=1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL = ['./', 'index.html', 'app.js?v=2', 'glossar.js?v=2', 'regeln.js?v=2', 'data/cards.json?v=1', 'data/sets.json?v=1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
   // Nur eigene Caches (Präfix xw-) aufräumen – andere Apps teilen sich den Origin!

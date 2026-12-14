@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'Version 1';
+const VERSION = 'Version 2';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const LS = {
@@ -11,6 +11,7 @@ let coll = LS.get('xw_coll', { sets: {}, extra: {} });
 let squads = LS.get('xw_squads', []);
 let cur = LS.get('xw_cur', null);
 let opt = LS.get('xw_opt', { onlyColl: true });
+let play = LS.get('xw_play', { round: 1, ph: 0, a: '', b: '', first: 'Rot', done: [], atk: 3, def: 2 });
 let gen = LS.get('xw_gen', { n: 6, edge: 2, gap: 1, src: 'coll', zones: ['klassisch'], scen: ['luftkampf'], res: null });
 
 const FAC = { rebelalliance: 'Rebellenallianz', galacticempire: 'Galaktisches Imperium', scumandvillainy: 'Abschaum & Kriminelle', resistance: 'Widerstand', firstorder: 'Erste Ordnung', separatistalliance: 'Separatistenallianz', galacticrepublic: 'Galaktische Republik' };
@@ -211,9 +212,9 @@ let tab = 'squad';
 function setTab(t) {
   tab = t;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  for (const v of ['squad', 'coll', 'gen']) $('#v-' + v).hidden = v !== t;
+  for (const v of ['squad', 'play', 'coll', 'gen']) $('#v-' + v).hidden = v !== t;
   $('#hpts').hidden = true; $('#title').textContent = 'X-Wing Staffelbuilder';
-  if (t === 'squad') renderSquad(); else if (t === 'coll') renderColl(); else renderGen();
+  if (t === 'squad') renderSquad(); else if (t === 'coll') renderColl(); else if (t === 'play') renderPlay(); else renderGen();
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
@@ -455,6 +456,78 @@ function squadMenu(s) {
     $('#clr', b).onclick = () => { if (confirm('Alle Schiffe aus dieser Staffel entfernen?')) { s.ships = []; save(); closeSheet(); renderSquad(); } };
     $('#delS', b).onclick = () => { if (confirm(`„${s.name}“ wirklich löschen?`)) { squads = squads.filter(q => q !== s); cur = null; save(); closeSheet(); renderSquad(); } };
   });
+}
+
+
+/* ---------- Spielen ---------- */
+const FACE_A = ['hit', 'hit', 'hit', 'crit', 'focus', 'focus', 'blank', 'blank'];
+const FACE_D = ['evade', 'evade', 'evade', 'focus', 'focus', 'blank', 'blank', 'blank'];
+const FACE_DE = { hit: ['✹', 'Treffer'], crit: ['✷', 'Kritisch'], focus: ['◉', 'Fokus'], evade: ['↯', 'Ausweichen'], blank: ['·', 'leer'] };
+let lastRoll = null;
+function orderList(ph) {
+  const rows = [];
+  for (const [side, id] of [['Rot', play.a], ['Blau', play.b]]) {
+    const s = squads.find(q => q.id === id); if (!s) continue;
+    s.ships.forEach((e, i) => { const p = P(e.p); if (p) rows.push({ side, p, key: side + i }); });
+  }
+  const f = r => r.side === play.first ? 0 : 1;
+  if (ph.o === 'auf') rows.sort((x, y) => x.p.i - y.p.i || f(x) - f(y));
+  else rows.sort((x, y) => y.p.i - x.p.i || f(x) - f(y));
+  return rows;
+}
+function renderPlay() {
+  const v = $('#v-play'); const ph = PHASEN[play.ph];
+  const opts = id => `<option value="">– keine –</option>` + squads.map(q => `<option value="${q.id}" ${q.id === id ? 'selected' : ''}>${esc(q.name)} (${total(q)})</option>`).join('');
+  const rows = ph.o ? orderList(ph) : [];
+  const devs = Object.entries(C.upgrades).filter(([x, u]) => u.sd.some(sd => sd.dev));
+  const sec = r => {
+    let h = r.h;
+    if (h === 'AKTIONEN') h = '<div class="list">' + GLOSSAR.slice(0, 13).map(g => `<div class="abil"><b>${esc(g.t)}</b> <span class="small mu">(${esc(g.k[0])})</span><br><span class="small">${esc(g.d)}</span></div>`).join('') + '</div><p class="small mu">Rot umrandete Aktionen auf der Karte sind schwer: danach bekommst du 1 Stress. Verknüpfte Aktionen (▸) darfst du direkt im Anschluss durchführen.</p>';
+    if (h === 'MARKER') h = MARKER.map(g => `<h3>${esc(g.g)}</h3><div class="row">${g.l.map(m => `<button class="btn sm" data-k="${esc(m.k)}" style="display:flex;align-items:center;gap:6px"><span style="display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:${m.f};color:#fff;font-weight:700">${m.s}</span>${esc(m.n)}</button>`).join('')}</div>`).join('') + '<p class="small mu">Marker antippen für die Erklärung.</p>';
+    if (h === 'GERAETE') h = `<p><b>Bomben</b> werden abgeworfen (meist mit der 1er-Geradeaus-Schablone nach hinten) und detonieren in der nächsten Systemphase. <b>Minen</b> bleiben liegen und detonieren, sobald ein Schiff sie überlappt oder hindurchfliegt. <b>Fernsteuerungen</b> sind eigene kleine Objekte mit eigenen Werten. Abwerfen kostet meist eine Ladung; welche Schablone und wann, steht auf der Karte.</p>
+      <div class="list">${devs.map(([x, u]) => { const sd = u.sd.find(q => q.dev); return `<div class="item" style="cursor:default;align-items:flex-start"><button style="border:0;background:none;padding:0" data-dv="${x}">${thumb(sd.img)}</button><div class="grow"><b>${esc(sd.dev.n || u.n)}</b> <span class="badge">${({ Bomb: 'Bombe', Mine: 'Mine', Remote: 'Fernsteuerung', Obstacle: 'Hindernis' })[sd.dev.ty] || esc(sd.dev.ty)}</span><div class="small mu">Karte: ${esc(u.n)} · ${(sd.sl || []).map(sde).join(' + ')}</div><div class="small">${rich(sd.dev.e || sd.ab || '')}</div></div></div>`; }).join('')}</div><p class="small mu">Effekttexte englisch wie auf den Karten. Bild antippen für die ganze Karte.</p>`;
+    if (h === 'ZUSTAENDE') h = '<p class="small">Zustandskarten werden durch bestimmte Piloten oder Aufwertungen ins Spiel gebracht und an ein Schiff gelegt.</p>' + Object.values(C.conditions).map(c => `<div class="abil"><b>${esc(c.n)}</b><div class="small">${rich(c.ab)}</div></div>`).join('');
+    return `<details class="grp"><summary>${esc(r.n)}</summary>${h}</details>`;
+  };
+  v.innerHTML = `<div class="card"><div class="row"><h2 class="grow" style="margin:0">Runde</h2><div class="cnt"><button id="rm">−</button><span style="font-size:20px">${play.round}</span><button id="rp">+</button></div></div>
+    <div class="seg" style="margin-top:10px">${PHASEN.map((p, i) => `<button data-ph="${i}" class="${i === play.ph ? 'on' : ''}" style="font-size:12px;padding:8px 2px">${['Planung', 'System', 'Aktivierung', 'Kampf', 'Ende'][i]}</button>`).join('')}</div>
+    <h3>${esc(ph.n)}${ph.o ? ` <span class="small mu">(Initiative ${ph.o === 'auf' ? 'aufsteigend' : 'absteigend'})</span>` : ''}</h3>
+    <p>${rich(ph.d)}</p><ul class="small">${ph.t.map(t => `<li>${rich(t)}</li>`).join('')}</ul>
+    ${ph.o ? (rows.length ? `<div class="list">${rows.map(r => `<button class="item" data-done="${r.key}" style="${play.done.includes(r.key) ? 'opacity:.4;text-decoration:line-through' : ''}"><span class="ini" style="background:${r.side === 'Rot' ? '#dc2626' : '#2563eb'}">${r.p.i}</span><span class="grow">${esc(r.p.n)} <span class="small mu">${esc(shipOf(r.p).n)}</span></span><span class="small mu">${play.done.includes(r.key) ? 'erledigt' : r.side}</span></button>`).join('')}</div><p class="small mu">Antippen = erledigt. Gleiche Initiative: ${play.first} zuerst.</p>` : '<p class="small mu">Wähle unten die Staffeln, dann zeige ich hier die Reihenfolge.</p>') : ''}
+    <button class="btn pri" style="width:100%;margin-top:10px" id="next">${play.ph === PHASEN.length - 1 ? 'Runde beenden ▶' : 'Nächste Phase ▶'}</button>
+    <div class="row" style="margin-top:12px"><span class="small" style="color:#dc2626;width:42px">Rot</span><select id="sa" class="grow" style="width:auto">${opts(play.a)}</select></div>
+    <div class="row" style="margin-top:6px"><span class="small" style="color:#2563eb;width:42px">Blau</span><select id="sb" class="grow" style="width:auto">${opts(play.b)}</select></div>
+    <div class="row" style="margin-top:8px"><span class="small grow">Erster Spieler</span><div class="seg">${['Rot', 'Blau'].map(x => `<button data-first="${x}" class="${play.first === x ? 'on' : ''}" style="padding:6px 14px">${x}</button>`).join('')}</div></div>
+    <button class="btn sm" style="margin-top:10px" id="newgame">Neues Spiel (Runde 1)</button></div>
+  <div class="card"><h2>Würfeln</h2>
+    <div class="row"><span class="grow">Angriff <span class="small mu">(rot)</span></span><div class="cnt"><button data-atk="-1">−</button><span>${play.atk}</span><button data-atk="1">+</button></div></div>
+    <div class="row"><span class="grow">Verteidigung <span class="small mu">(grün)</span></span><div class="cnt"><button data-def="-1">−</button><span>${play.def}</span><button data-def="1">+</button></div></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri grow" id="ra">Angriff werfen</button><button class="btn grow" id="rd" style="background:#16a34a;border-color:#16a34a;color:#fff;font-weight:600">Verteidigung</button></div>
+    <div id="roll" style="margin-top:10px">${lastRoll || ''}</div></div>
+  <p class="small mu">Kurzfassung für den Spieltisch. Im Zweifel gilt die offizielle XWA-Regelreferenz für 2.0 Legacy.</p>
+  ${REGELN.map(sec).join('')}`;
+  const sv = () => { LS.set('xw_play', play); const y = window.scrollY; renderPlay(); window.scrollTo(0, y); };
+  $('#rm', v).onclick = () => { play.round = Math.max(1, play.round - 1); sv(); };
+  $('#rp', v).onclick = () => { play.round++; sv(); };
+  v.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { play.ph = +b.dataset.ph; play.done = []; sv(); });
+  $('#next', v).onclick = () => { play.done = []; if (play.ph === PHASEN.length - 1) { play.ph = 0; play.round++; toast(`Runde ${play.round}`); } else play.ph++; sv(); };
+  v.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { const k = b.dataset.done; play.done = play.done.includes(k) ? play.done.filter(x => x !== k) : play.done.concat([k]); sv(); });
+  $('#sa', v).onchange = e => { play.a = e.target.value; play.done = []; sv(); };
+  $('#sb', v).onchange = e => { play.b = e.target.value; play.done = []; sv(); };
+  v.querySelectorAll('[data-first]').forEach(b => b.onclick = () => { play.first = b.dataset.first; sv(); });
+  $('#newgame', v).onclick = () => { play.round = 1; play.ph = 0; play.done = []; sv(); };
+  v.querySelectorAll('[data-atk]').forEach(b => b.onclick = () => { play.atk = Math.max(0, Math.min(10, play.atk + +b.dataset.atk)); sv(); });
+  v.querySelectorAll('[data-def]').forEach(b => b.onclick = () => { play.def = Math.max(0, Math.min(10, play.def + +b.dataset.def)); sv(); });
+  const roll = (n, faces, col) => {
+    const r = Array.from({ length: n }, () => faces[Math.floor(Math.random() * 8)]);
+    const cnt = {}; r.forEach(x => cnt[x] = (cnt[x] || 0) + 1);
+    lastRoll = `<div class="row">${r.map(x => `<span title="${FACE_DE[x][1]}" style="display:inline-grid;place-items:center;width:44px;height:44px;border-radius:10px;background:${col};color:#fff;font-size:22px;font-weight:700">${FACE_DE[x][0]}</span>`).join('')}</div>
+      <p class="small">${Object.entries(cnt).map(([k, c]) => `${c}× ${FACE_DE[k][1]}`).join(' · ') || 'Keine Würfel'}</p>`;
+    $('#roll', v).innerHTML = lastRoll;
+  };
+  $('#ra', v).onclick = () => roll(play.atk, FACE_A, '#dc2626');
+  $('#rd', v).onclick = () => roll(play.def, FACE_D, '#16a34a');
+  v.querySelectorAll('[data-dv]').forEach(b => b.onclick = () => showUpgrade(U(b.dataset.dv)));
 }
 
 /* ---------- Sammlung ---------- */
